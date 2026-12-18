@@ -1,0 +1,71 @@
+--- a/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.c
++++ b/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.c
+@@ -30,6 +30,20 @@
+ #include "util/u_math.h"
+ #include "util/u_memory.h"
+ #include "util/hash_table.h"
++#include <stdlib.h>
++
++/* Spike: ZINK_NO_RELAXED_PRECISION is a bitmask of RelaxedPrecision sites to leave out:
++ * 1 variables, 2 sampler variables, 4 texture results, 8 loaded values. */
++static bool
++skip_relaxed(unsigned site)
++{
++   static int mask = -1;
++   if (mask < 0) {
++      const char *v = getenv("ZINK_NO_RELAXED_PRECISION");
++      mask = v ? atoi(v) : 0;
++   }
++   return mask & site;
++}
+ 
+ #define SLOT_UNSET ((unsigned char) -1)
+ 
+@@ -975,8 +989,9 @@
+       spirv_builder_emit_name(&ctx->builder, var_id, var->name);
+ 
+    if (var->data.precision == GLSL_PRECISION_MEDIUM || var->data.precision == GLSL_PRECISION_LOW) {
+-      spirv_builder_emit_decoration(&ctx->builder, var_id,
+-                                    SpvDecorationRelaxedPrecision);
++      if (!skip_relaxed(1))
++         spirv_builder_emit_decoration(&ctx->builder, var_id,
++                                       SpvDecorationRelaxedPrecision);
+    }
+ 
+    if (ctx->stage != MESA_SHADER_FRAGMENT) {
+@@ -1342,8 +1357,9 @@
+                                          SpvStorageClassUniformConstant);
+ 
+    if (mediump) {
+-      spirv_builder_emit_decoration(&ctx->builder, var_id,
+-                                    SpvDecorationRelaxedPrecision);
++      if (!skip_relaxed(2))
++         spirv_builder_emit_decoration(&ctx->builder, var_id,
++                                       SpvDecorationRelaxedPrecision);
+    }
+ 
+    if (var->name)
+@@ -3194,8 +3210,9 @@
+    }
+ 
+    if (!sparse && mediump) {
+-      spirv_builder_emit_decoration(&ctx->builder, result,
+-                                    SpvDecorationRelaxedPrecision);
++      if (!skip_relaxed(4))
++         spirv_builder_emit_decoration(&ctx->builder, result,
++                                       SpvDecorationRelaxedPrecision);
+    }
+ 
+    store_def(ctx, intr->def.index, result, nir_get_nir_type_for_glsl_base_type(glsl_get_sampler_result_type(type)));
+@@ -4427,8 +4444,9 @@
+    }
+ 
+    if (!bindless_var && (var->data.precision == GLSL_PRECISION_MEDIUM || var->data.precision == GLSL_PRECISION_LOW)) {
+-      spirv_builder_emit_decoration(&ctx->builder, result,
+-                                    SpvDecorationRelaxedPrecision);
++      if (!skip_relaxed(8))
++         spirv_builder_emit_decoration(&ctx->builder, result,
++                                       SpvDecorationRelaxedPrecision);
+    }
+ 
+    if (tex->is_sparse)

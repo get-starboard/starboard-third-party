@@ -36,6 +36,8 @@ rm -rf /build && mkdir -p /build "$STAGE"
 curl -fsSL --retry 3 -o /build/mesa.tar.xz "$MESA_URL"
 echo "$MESA_SHA256  /build/mesa.tar.xz" | sha256sum -c --quiet -
 tar -C /build -xJf /build/mesa.tar.xz
+# Spike: patches in mesa/patches apply in name order.
+for p in /repo/mesa/patches/*.patch; do patch -d "$SRC" -p1 --quiet < "$p"; done
 
 # softpipe gives SDL's offscreen driver the EGL device it looks for. llvmpipe is the CPU
 # path; LLVM is linked into libgallium so it can't clash with the rootfs's own LLVM.
@@ -45,7 +47,7 @@ GALLIUM_DRIVERS=virgl,zink,softpipe,llvmpipe
 # shellcheck disable=SC2054
 MESON_OPTS=(
     "--prefix=$PREFIX" --libdir=lib --buildtype=release -Db_ndebug=true --wrap-mode=nodownload
-    "-Dgallium-drivers=$GALLIUM_DRIVERS" -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl,msm
+    "-Dgallium-drivers=$GALLIUM_DRIVERS" -Dvulkan-drivers=freedreno,virtio -Dfreedreno-kmds=kgsl,msm
     -Dplatforms= -Degl=enabled -Dglx=disabled -Dglvnd=enabled -Dgbm=disabled
     -Dgles1=enabled -Dgles2=enabled -Dllvm=enabled -Dshared-llvm=disabled -Dvalgrind=disabled -Dlibunwind=disabled
     -Dgallium-va=disabled -Dgallium-rusticl=false -Dvideo-codecs= -Dbuild-tests=false
