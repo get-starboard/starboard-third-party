@@ -81,8 +81,29 @@
  
        SpvId defaults = spirv_builder_const_uint(&ctx.builder, 32, default_fp_mode);
        u_foreach_bit(log_size, s->info.bit_sizes_float) {
-+         if (log_size == 4 && skip_relaxed(16))
++         if (log_size == 4 && (sinfo->no_fp16_fast_math_default || skip_relaxed(16)))
 +            continue;
           SpvId float_type = spirv_builder_type_float(&ctx.builder, 1 << log_size);
           SpvId params[2] = {float_type, defaults};
           spirv_builder_emit_exec_mode_id(&ctx.builder, entry_point,
+--- a/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.h
++++ b/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.h
+@@ -49,6 +49,8 @@
+    bool have_vulkan_memory_model;
+    bool have_workgroup_memory_explicit_layout;
+    bool have_float_controls2;
++   /* Imagination's compiler hangs on an FPFastMathDefault for a 16-bit float. */
++   bool no_fp16_fast_math_default;
+    bool broken_arbitary_type_const;
+    bool has_demote_to_helper;
+    bool is_native_vulkan; //ignore zink-isms
+--- a/src/gallium/drivers/zink/zink_compiler.c
++++ b/src/gallium/drivers/zink/zink_compiler.c
+@@ -1391,6 +1391,7 @@
+          screen->info.props12.denormBehaviorIndependence == VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_32_BIT_ONLY;
+    }
+    screen->ntv_info.have_float_controls2 = screen->info.have_KHR_shader_float_controls2;
++   screen->ntv_info.no_fp16_fast_math_default = screen->info.props.vendorID == 0x1010;
+    screen->ntv_info.bindless_set_idx = screen->desc_set_id[ZINK_DESCRIPTOR_BINDLESS];
+ 
+    if (screen->info.have_KHR_shader_fma) {
