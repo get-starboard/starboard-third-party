@@ -1,13 +1,14 @@
 --- a/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.c
 +++ b/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.c
-@@ -30,6 +30,20 @@
+@@ -30,6 +30,21 @@
  #include "util/u_math.h"
  #include "util/u_memory.h"
  #include "util/hash_table.h"
 +#include <stdlib.h>
 +
 +/* Spike: ZINK_NO_RELAXED_PRECISION is a bitmask of RelaxedPrecision sites to leave out:
-+ * 1 variables, 2 sampler variables, 4 texture results, 8 loaded values. */
++ * 1 variables, 2 sampler variables, 4 texture results, 8 loaded values; and of float_controls2:
++ * 16 the 16-bit FPFastMathDefault, 32 all of it. */
 +static bool
 +skip_relaxed(unsigned site)
 +{
@@ -21,7 +22,7 @@
  
  #define SLOT_UNSET ((unsigned char) -1)
  
-@@ -975,8 +989,9 @@
+@@ -975,8 +990,9 @@
        spirv_builder_emit_name(&ctx->builder, var_id, var->name);
  
     if (var->data.precision == GLSL_PRECISION_MEDIUM || var->data.precision == GLSL_PRECISION_LOW) {
@@ -33,7 +34,7 @@
     }
  
     if (ctx->stage != MESA_SHADER_FRAGMENT) {
-@@ -1342,8 +1357,9 @@
+@@ -1342,8 +1358,9 @@
                                           SpvStorageClassUniformConstant);
  
     if (mediump) {
@@ -45,7 +46,7 @@
     }
  
     if (var->name)
-@@ -3194,8 +3210,9 @@
+@@ -3194,8 +3211,9 @@
     }
  
     if (!sparse && mediump) {
@@ -57,7 +58,7 @@
     }
  
     store_def(ctx, intr->def.index, result, nir_get_nir_type_for_glsl_base_type(glsl_get_sampler_result_type(type)));
-@@ -4427,8 +4444,9 @@
+@@ -4427,8 +4445,9 @@
     }
  
     if (!bindless_var && (var->data.precision == GLSL_PRECISION_MEDIUM || var->data.precision == GLSL_PRECISION_LOW)) {
@@ -69,3 +70,19 @@
     }
  
     if (tex->is_sparse)
+@@ -5339,12 +5358,14 @@
+          spirv_builder_emit_cap(&ctx.builder, SpvCapabilityDenormPreserve);
+    }
+ 
+-   if (sinfo->have_float_controls2 && s->info.bit_sizes_float) {
++   if (sinfo->have_float_controls2 && s->info.bit_sizes_float && !skip_relaxed(32)) {
+       spirv_builder_emit_extension(&ctx.builder, "SPV_KHR_float_controls2");
+       spirv_builder_emit_cap(&ctx.builder, SpvCapabilityFloatControls2);
+ 
+       SpvId defaults = spirv_builder_const_uint(&ctx.builder, 32, default_fp_mode);
+       u_foreach_bit(log_size, s->info.bit_sizes_float) {
++         if (log_size == 4 && skip_relaxed(16))
++            continue;
+          SpvId float_type = spirv_builder_type_float(&ctx.builder, 1 << log_size);
+          SpvId params[2] = {float_type, defaults};
+          spirv_builder_emit_exec_mode_id(&ctx.builder, entry_point,
