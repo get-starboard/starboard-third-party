@@ -68,7 +68,7 @@ DEBS=/build/debs
 mkdir -p "$DEBS/root" "$T/bin" "$T/licenses"
 while read -r sha path; do
     deb=$DEBS/$(basename "$path")
-    curl -fsSL --retry 3 -o "$deb" "http://snapshot.debian.org/archive/debian/$APT_SNAPSHOT/$path"
+    curl -fsSL --retry 3 -o "$deb" "https://snapshot.debian.org/archive/debian/$APT_SNAPSHOT/$path"
     echo "$sha  $deb" | sha256sum -c --quiet -
     dpkg-deb -x "$deb" "$DEBS/root"
 done < "$HERE/debs.sha256"
@@ -76,7 +76,7 @@ DEB_LIB=$DEBS/root/usr/lib/aarch64-linux-gnu
 for lib in libGL.so.1 libGLX.so.0 libGLdispatch.so.0 libEGL.so.1 libGLESv1_CM.so.1 libGLESv2.so.2 libvulkan.so.1; do
     cp -L "$DEB_LIB/$lib" "$T/lib/$lib"
 done
-# For games that dlopen the unversioned names; otherwise they find the rootfs's OSMesa.
+# For games that dlopen the unversioned names, which the rootfs lacks or points elsewhere.
 for link in libGL.so.1 libEGL.so.1 libGLESv1_CM.so.1 libGLESv2.so.2; do
     ln -s "$link" "$T/lib/${link%.*}"
 done
@@ -87,8 +87,8 @@ cp "$DEBS/root/usr/share/doc/libgles1/copyright" "$T/licenses/glvnd-copyright"
 cp "$DEBS/root/usr/share/doc/libvulkan1/copyright" "$T/licenses/vulkan-loader-copyright"
 cp "$DEBS/root/usr/share/doc/mesa-utils-bin/copyright" "$T/licenses/mesa-utils-copyright"
 
-# No library may need a newer glibc than the rootfs has.
-for f in "$T"/lib/*.so*; do
+# Nothing may need a newer glibc than the rootfs has.
+for f in "$T"/lib/*.so* "$T"/bin/*; do
     v=$(objdump -T "$f" | { grep -o 'GLIBC_[0-9.]*' || true; } | sed 's/GLIBC_//' | sort -V | tail -1)
     [[ -z "$v" || "$(printf '%s\n%s\n' "$v" "$GLIBC_LIMIT" | sort -V | tail -1)" == "$GLIBC_LIMIT" ]] \
         || { echo "$f needs GLIBC_$v, above $GLIBC_LIMIT" >&2; exit 1; }
@@ -96,6 +96,8 @@ for f in "$T"/lib/*.so*; do
 done
 
 cp "$SRC/docs/license.rst" "$T/licenses/mesa-license.rst"
+# The full texts the other files refer to.
+cp "$SRC/licenses/MIT" "$SRC/licenses/Apache-2.0" "$T/licenses/"
 cp /usr/share/doc/llvm-19-dev/copyright "$T/licenses/llvm-copyright"
 echo "$SB_VERSION" > "$T/VERSION"
 # The launcher reads this to tell whether the CPU path (llvmpipe) is in this build.

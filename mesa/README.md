@@ -13,12 +13,13 @@ This is a build of Mesa's release tarball, not a fork. Nothing is patched.
 Everything Starboard puts at `/opt/sb-mesa`:
 
 - **From Mesa:** `libgallium`, `libEGL_mesa`, `libvulkan_freedreno` (Turnip),
-  and their GLVND and Vulkan ICD files.
+  their GLVND and Vulkan ICD files, and `share/drirc.d`.
 - **From Debian's packages**, pinned in `debs.sha256`: GLVND, the Vulkan loader,
-  and the `eglinfo` and `es2_info` tools.
-- **About the build:** `licenses/`, `SOURCE.txt`, `VERSION`, and `DRIVERS`: the
-  gallium drivers built, space-separated, which the launcher reads to tell a
-  build with llvmpipe.
+  and the `eglinfo` and `es2_info` tools. GLVND's libraries also have their
+  unversioned names, such as `libGL.so`.
+- **About the build:** `licenses/`, `SOURCE.txt`, `BUILD-PACKAGES.txt`,
+  `VERSION`, and `DRIVERS`: the gallium drivers built, space-separated, which the
+  launcher reads to tell a build with llvmpipe.
 
 ## Building
 
@@ -44,7 +45,8 @@ A tag also publishes the tarball and `SHA256SUMS` on its release.
 
 Update `MESA_VERSION`, `MESA_URL` and `MESA_SHA256` in `deps.env` (the SHA-256
 is in Mesa's release notes), and move `APT_SNAPSHOT` to a recent date if newer
-build tools are needed. Push, let CI pass, test on a device, then tag
+build tools are needed. The packages in `debs.sha256` come from that snapshot
+too, so their paths must exist in it. Push, let CI pass, test on a device, then tag
 `mesa-<version>-sb1`.
 
 The build tools come from the Debian snapshot in `APT_SNAPSHOT`, not the live
@@ -54,5 +56,7 @@ in the tarball lists their versions.
 ## Licence
 
 Mesa is mostly MIT, with some files under other permissive licences; see
-`licenses/` in the tarball and https://docs.mesa3d.org/license.html. LLVM is
-Apache-2.0 with LLVM exceptions.
+https://docs.mesa3d.org/license.html. LLVM is Apache-2.0 with LLVM exceptions.
+From Debian: GLVND is MIT-style, with some BSD and Apache-2.0 parts, the Vulkan
+loader is Apache-2.0, and the two tools, from mesa-demos, are MIT-style. The texts
+are in the tarball's `licenses/`.
