@@ -58,10 +58,34 @@ step ninja ninja -C /build/out
 DESTDIR=$STAGE step install ninja -C /build/out install
 T=$STAGE$PREFIX
 
-# Runtime files only. GLVND and the Vulkan loader come from the rootfs's packages.
+# Runtime files only.
 rm -rf "$T/include" "$T/lib/pkgconfig"
 find "$T/lib" -maxdepth 1 -name '*.so' -type l -delete
 strip --strip-unneeded "$T"/lib/*.so*
+
+# GLVND, the Vulkan loader and two test tools, from the pinned Debian packages.
+DEBS=/build/debs
+mkdir -p "$DEBS/root" "$T/bin" "$T/licenses"
+while read -r sha path; do
+    deb=$DEBS/$(basename "$path")
+    curl -fsSL --retry 3 -o "$deb" "http://snapshot.debian.org/archive/debian/$APT_SNAPSHOT/$path"
+    echo "$sha  $deb" | sha256sum -c --quiet -
+    dpkg-deb -x "$deb" "$DEBS/root"
+done < "$HERE/debs.sha256"
+DEB_LIB=$DEBS/root/usr/lib/aarch64-linux-gnu
+for lib in libGL.so.1 libGLX.so.0 libGLdispatch.so.0 libEGL.so.1 libGLESv1_CM.so.1 libGLESv2.so.2 libvulkan.so.1; do
+    cp -L "$DEB_LIB/$lib" "$T/lib/$lib"
+done
+# For games that dlopen the unversioned names; otherwise they find the rootfs's OSMesa.
+for link in libGL.so.1 libEGL.so.1 libGLESv1_CM.so.1 libGLESv2.so.2; do
+    ln -s "$link" "$T/lib/${link%.*}"
+done
+for tool in eglinfo es2_info; do
+    cp -L "$DEBS/root/usr/bin/$tool.aarch64-linux-gnu" "$T/bin/$tool"
+done
+cp "$DEBS/root/usr/share/doc/libgles1/copyright" "$T/licenses/glvnd-copyright"
+cp "$DEBS/root/usr/share/doc/libvulkan1/copyright" "$T/licenses/vulkan-loader-copyright"
+cp "$DEBS/root/usr/share/doc/mesa-utils-bin/copyright" "$T/licenses/mesa-utils-copyright"
 
 # No library may need a newer glibc than the rootfs has.
 for f in "$T"/lib/*.so*; do
@@ -71,7 +95,6 @@ for f in "$T"/lib/*.so*; do
     if readelf -d "$f" | grep -q 'NEEDED.*libLLVM'; then echo "$f links LLVM dynamically" >&2; exit 1; fi
 done
 
-mkdir -p "$T/licenses"
 cp "$SRC/docs/license.rst" "$T/licenses/mesa-license.rst"
 cp /usr/share/doc/llvm-19-dev/copyright "$T/licenses/llvm-copyright"
 echo "$SB_VERSION" > "$T/VERSION"
@@ -86,6 +109,7 @@ echo "${GALLIUM_DRIVERS//,/ }" > "$T/DRIVERS"
     echo "compiler: $(cc --version | head -1)"
     echo "meson: $(meson --version)"
     echo "options: ${MESON_OPTS[*]}"
+    echo "Debian packages: $(sed 's|.*/||; s|_arm64.deb$||' "$HERE/debs.sha256" | paste -sd' ')"
     echo "build script: https://github.com/get-starboard/starboard-third-party/tree/mesa-$SB_VERSION/mesa"
 } > "$T/SOURCE.txt"
 dpkg-query -W -f='${Package} ${Version}\n' > "$T/BUILD-PACKAGES.txt"

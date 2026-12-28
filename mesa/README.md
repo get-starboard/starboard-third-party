@@ -10,12 +10,15 @@ This is a build of Mesa's release tarball, not a fork. Nothing is patched.
 
 ## What the tarball holds
 
-Mesa's own output only: `libgallium`, `libEGL_mesa`, `libvulkan_freedreno`
-(Turnip), their GLVND and Vulkan ICD files, `licenses/` (Mesa's and LLVM's),
-`SOURCE.txt`, `VERSION`, and `DRIVERS`: the gallium drivers built,
-space-separated, which the launcher reads to tell a build with llvmpipe. The
-runtime adds GLVND, the Vulkan loader and the `eglinfo` and `es2_info` tools
-from Debian's packages.
+Everything Starboard puts at `/opt/sb-mesa`:
+
+- **From Mesa:** `libgallium`, `libEGL_mesa`, `libvulkan_freedreno` (Turnip),
+  and their GLVND and Vulkan ICD files.
+- **From Debian's packages**, pinned in `debs.sha256`: GLVND, the Vulkan loader,
+  and the `eglinfo` and `es2_info` tools.
+- **About the build:** `licenses/`, `SOURCE.txt`, `VERSION`, and `DRIVERS`: the
+  gallium drivers built, space-separated, which the launcher reads to tell a
+  build with llvmpipe.
 
 ## Building
 
