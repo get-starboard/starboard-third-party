@@ -1,0 +1,20 @@
+diff --git a/vtest/vtest_renderer.c b/vtest/vtest_renderer.c
+index dd11cf87..a81585a8 100644
+--- a/vtest/vtest_renderer.c
++++ b/vtest/vtest_renderer.c
+@@ -1444,6 +1444,15 @@ int vtest_resource_create_blob(UNUSED uint32_t length_dw)
+          vtest_unref_resource(res);
+          return report_failed_call("virgl_renderer_resource_export_blob", ret);
+       }
++      if (fd_type == VIRGL_RENDERER_BLOB_FD_TYPE_OPAQUE) {
++         /* An opaque fd that is a dma-buf (Android drivers export these) can go on as one. */
++         char link[64], target[64];
++         snprintf(link, sizeof(link), "/proc/self/fd/%d", fd);
++         ssize_t n = readlink(link, target, sizeof(target) - 1);
++         target[n > 0 ? n : 0] = 0;
++         if (!strncmp(target, "/dmabuf:", 8) || !strncmp(target, "anon_inode:dmabuf", 17))
++            fd_type = VIRGL_RENDERER_BLOB_FD_TYPE_DMABUF;
++      }
+       if (fd_type != VIRGL_RENDERER_BLOB_FD_TYPE_DMABUF &&
+           fd_type != VIRGL_RENDERER_BLOB_FD_TYPE_SHM) {
+          close(fd);

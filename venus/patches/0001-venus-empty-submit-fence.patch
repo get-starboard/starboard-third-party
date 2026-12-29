@@ -1,0 +1,52 @@
+diff --git a/src/venus/vkr_queue.c b/src/venus/vkr_queue.c
+index e6b815e1..bdc0201e 100644
+--- a/src/venus/vkr_queue.c
++++ b/src/venus/vkr_queue.c
+@@ -11,6 +11,16 @@
+ #include "vkr_physical_device.h"
+ #include "vkr_queue_gen.h"
+ 
++/* Imagination's driver signals the fence of a submit with no batches at once,
++ * without waiting for earlier work. With one empty batch it waits.
++ */
++static const VkSubmitInfo vkr_empty_submit = {
++   .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
++};
++static const VkSubmitInfo2 vkr_empty_submit2 = {
++   .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
++};
++
+ static struct vkr_queue_sync *
+ vkr_device_alloc_queue_sync(struct vkr_device *dev,
+                             uint32_t fence_flags,
+@@ -86,7 +96,7 @@ vkr_queue_sync_submit(struct vkr_queue *queue,
+       return false;
+ 
+    mtx_lock(&queue->vk_mutex);
+-   VkResult result = vk->QueueSubmit(queue->base.handle.queue, 0, NULL, sync->fence);
++   VkResult result = vk->QueueSubmit(queue->base.handle.queue, 1, &vkr_empty_submit, sync->fence);
+    mtx_unlock(&queue->vk_mutex);
+ 
+    if (result == VK_ERROR_DEVICE_LOST) {
+@@ -368,6 +378,10 @@ vkr_dispatch_vkQueueSubmit(UNUSED struct vn_dispatch_context *dispatch,
+    struct vn_device_proc_table *vk = &queue->device->proc_table;
+ 
+    vn_replace_vkQueueSubmit_args_handle(args);
++   if (!args->submitCount) {
++      args->submitCount = 1;
++      args->pSubmits = &vkr_empty_submit;
++   }
+ 
+    mtx_lock(&queue->vk_mutex);
+    args->ret =
+@@ -409,6 +423,10 @@ vkr_dispatch_vkQueueSubmit2(UNUSED struct vn_dispatch_context *dispatch,
+    struct vn_device_proc_table *vk = &queue->device->proc_table;
+ 
+    vn_replace_vkQueueSubmit2_args_handle(args);
++   if (!args->submitCount) {
++      args->submitCount = 1;
++      args->pSubmits = &vkr_empty_submit2;
++   }
+ 
+    mtx_lock(&queue->vk_mutex);
+    args->ret =
