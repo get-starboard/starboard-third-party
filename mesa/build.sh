@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Builds Mesa for /opt/sb-mesa: virgl, Zink, llvmpipe, and Turnip on KGSL. Runs as root
+# Builds Mesa for /opt/sb-mesa: virgl, Zink, llvmpipe, Turnip on KGSL, and Venus. Runs as root
 # inside BUILD_IMAGE (arm64). Writes the install tarball and SHA256SUMS to <out-dir>.
 # Usage: mesa/build.sh <out-dir>
 set -euo pipefail
@@ -23,7 +23,7 @@ apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
     build-essential meson ninja-build pkg-config python3-mako python3-yaml python3-packaging \
     bison flex glslang-tools libexpat1-dev zlib1g-dev libzstd-dev libdrm-dev libglvnd-dev \
-    libelf-dev ca-certificates curl xz-utils binutils \
+    libelf-dev ca-certificates curl git xz-utils binutils \
     llvm-19-dev libpolly-19-dev libffi-dev libxml2-dev libz3-dev > /dev/null
 
 # A fixed source path, and a fixed hash seed for Mesa's Python code generators, keep
@@ -36,6 +36,11 @@ rm -rf /build && mkdir -p /build "$STAGE"
 curl -fsSL --retry 3 -o /build/mesa.tar.xz "$MESA_URL"
 echo "$MESA_SHA256  /build/mesa.tar.xz" | sha256sum -c --quiet -
 tar -C /build -xJf /build/mesa.tar.xz
+for p in "$HERE"/patches/*.patch; do patch -d "$SRC" -p1 --quiet --fuzz=0 < "$p"; done
+VENUS_PROTOCOL=$SRC/subprojects/venus-protocol-$VENUS_PROTOCOL_VERSION
+git init -q "$VENUS_PROTOCOL"
+git -C "$VENUS_PROTOCOL" fetch -q --depth 1 "$VENUS_PROTOCOL_REPO" "$VENUS_PROTOCOL_COMMIT"
+git -C "$VENUS_PROTOCOL" -c advice.detachedHead=false checkout -q FETCH_HEAD
 
 # softpipe gives SDL's offscreen driver the EGL device it looks for. llvmpipe is the CPU
 # path; LLVM is linked into libgallium so it can't clash with the rootfs's own LLVM.
@@ -45,7 +50,7 @@ GALLIUM_DRIVERS=virgl,zink,softpipe,llvmpipe
 # shellcheck disable=SC2054
 MESON_OPTS=(
     "--prefix=$PREFIX" --libdir=lib --buildtype=release -Db_ndebug=true --wrap-mode=nodownload
-    "-Dgallium-drivers=$GALLIUM_DRIVERS" -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl,msm
+    "-Dgallium-drivers=$GALLIUM_DRIVERS" -Dvulkan-drivers=freedreno,virtio -Dfreedreno-kmds=kgsl,msm
     -Dplatforms= -Degl=enabled -Dglx=disabled -Dglvnd=enabled -Dgbm=disabled
     -Dgles1=enabled -Dgles2=enabled -Dllvm=enabled -Dshared-llvm=disabled -Dvalgrind=disabled -Dlibunwind=disabled
     -Dgallium-va=disabled -Dgallium-rusticl=false -Dvideo-codecs= -Dbuild-tests=false
@@ -106,6 +111,8 @@ echo "${GALLIUM_DRIVERS//,/ }" > "$T/DRIVERS"
     echo "Mesa $MESA_VERSION, built for Starboard as $SB_VERSION"
     echo "source: $MESA_URL"
     echo "sha256: $MESA_SHA256"
+    echo "venus-protocol: $VENUS_PROTOCOL_REPO $VENUS_PROTOCOL_COMMIT"
+    echo "patches: $(cd "$HERE/patches" && echo *.patch)"
     echo "image: $BUILD_IMAGE"
     echo "apt snapshot: $APT_SNAPSHOT (packages in BUILD-PACKAGES.txt)"
     echo "compiler: $(cc --version | head -1)"
