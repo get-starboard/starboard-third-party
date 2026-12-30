@@ -14,7 +14,7 @@ PanVK is the exception. Mesa's own can't use the kernel driver Android phones ha
 for Mali (Arm's kbase, `/dev/mali0`), so `panvk.sh` builds it from a second Mesa
 commit with the patches of
 [zenithblue's port](https://github.com/zenithblue-oss/panvk-kbase-android), all
-pinned in `deps.env`. Only that driver and its ICD file come from there; Zink runs on
+pinned in `deps.env`, then Starboard's own in `panvk-patches/`. Only that driver and its ICD file come from there; Zink runs on
 it as it does on Turnip. It is experimental, and not Vulkan conformant.
 
 ## What the tarball holds
@@ -61,7 +61,8 @@ too, so their paths must exist in it. Push, let CI pass, test on a device, then 
 
 PanVK moves on its own: set `PANVK_PATCHES_COMMIT` to a release tag's commit,
 `PANVK_MESA_COMMIT` to the base its `patches/mesa-27/README.md` names, and
-`PANVK_PATCH_COUNT` to the number of numbered patches there.
+`PANVK_PATCH_COUNT` to the number of numbered patches there. Drop any patch in
+`panvk-patches/` that the new tag already has.
 
 The build tools come from the Debian snapshot in `APT_SNAPSHOT`, not the live
 archive, so rebuilding a tag later gives the same tarball. `BUILD-PACKAGES.txt`

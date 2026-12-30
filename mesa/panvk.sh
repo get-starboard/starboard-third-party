@@ -32,6 +32,8 @@ for p in "$PATCHES"/patches/mesa-27/0*.patch; do
     applied=$((applied + 1))
 done
 [[ $applied -eq $PANVK_PATCH_COUNT ]] || { echo "applied $applied PanVK patches, not $PANVK_PATCH_COUNT" >&2; exit 1; }
+# Starboard's own fixes, on top of zenithblue's.
+for p in "$HERE"/panvk-patches/*.patch; do git -C "$SRC" apply "$p"; done
 # What the driver reports as its git version: the commit the patches come from.
 export MESA_GIT_SHA1_OVERRIDE=${PANVK_PATCHES_COMMIT:0:10}
 

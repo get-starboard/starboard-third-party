@@ -1,0 +1,25 @@
+PanVK: keep imported memory coherent between shader cores.
+
+Memory a program can map is a dma-buf import. Its only coherency flag was COHERENT_SYSTEM, which
+kbase drops on a GPU without IO coherency (seen on Mali-G710, coherency mode 31), so the memory
+ended up private to each shader core. A copy on one core left stale lines in another's cache:
+Celeste 64 drew its menus with the vertices of an earlier draw. kbase accepts both flags on an
+import and prefers COHERENT_SYSTEM where the GPU has it. Not reported to zenithblue yet.
+
+--- a/src/panfrost/lib/kmod/kbase_kmod.c
++++ b/src/panfrost/lib/kmod/kbase_kmod.c
+@@ -2762,10 +2762,13 @@
+       goto err_free_bo;
+    }
+ 
++   /* On a GPU without IO coherency kbase drops COHERENT_SYSTEM. COHERENT_LOCAL
++    * then keeps the shader cores coherent with each other. */
+    uint64_t import_flags =
+       BASE_MEM_PROT_CPU_RD | BASE_MEM_PROT_CPU_WR |
+       BASE_MEM_PROT_GPU_RD | BASE_MEM_PROT_GPU_WR |
+-      BASE_MEM_IMPORT_SHARED | BASE_MEM_COHERENT_SYSTEM;
++      BASE_MEM_IMPORT_SHARED | BASE_MEM_COHERENT_SYSTEM |
++      BASE_MEM_COHERENT_LOCAL;
+ 
+    if (kmod_flags & PAN_KMOD_BO_FLAG_GPU_UNCACHED)
+       import_flags |= BASE_MEM_UNCACHED_GPU;
