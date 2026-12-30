@@ -35,8 +35,9 @@ done
 # What the driver reports as its git version: the commit the patches come from.
 export MESA_GIT_SHA1_OVERRIDE=${PANVK_PATCHES_COMMIT:0:10}
 
-# The crates Mesa's shader compiler for Valhall uses, at the versions and hashes in its wraps.
-(cd "$SRC" && step crates meson subprojects download bitflags-2-rs paste-1-rs rustc-hash-2-rs xml-rs)
+# The crates Mesa's Valhall shader compiler needs, at the versions and hashes in its wraps.
+CRATES=(bitflags-2-rs paste-1-rs rustc-hash-2-rs xml-rs syn-2-rs quote-1-rs proc-macro2-1-rs unicode-ident-1-rs)
+(cd "$SRC" && step crates meson subprojects download "${CRATES[@]}")
 
 # No window systems: Zink draws offscreen and the interposer reads the frame back.
 step meson meson setup /build/panvk-out "$SRC" \
