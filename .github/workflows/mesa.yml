@@ -55,9 +55,9 @@ jobs:
           sha256sum -c SHA256SUMS
           VERSION=${TAG#mesa-}
           {
-            echo "Mesa ${VERSION%-sb*} (virgl, Zink, llvmpipe and Turnip on KGSL), built for [Starboard](https://get-starboard.app) as $VERSION."
+            echo "Mesa ${VERSION%-sb*} (virgl, Zink, llvmpipe, Turnip on KGSL, Venus and PanVK), built for [Starboard](https://get-starboard.app) as $VERSION."
             echo
-            echo "Built from Mesa's release tarball by [this workflow run]($RUN) with \`mesa/build.sh\` at this tag. \`opt/sb-mesa/SOURCE.txt\` in the tarball lists the source, its SHA-256 and the build options."
+            echo "Built from Mesa's release tarball, and PanVK from a second Mesa commit, by [this workflow run]($RUN) with \`mesa/build.sh\` at this tag. \`opt/sb-mesa/SOURCE.txt\` in the tarball lists the source, its SHA-256 and the build options."
             echo
             echo '```'
             cat SHA256SUMS

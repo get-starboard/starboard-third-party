@@ -8,7 +8,7 @@ pinned SHA-256.
 | Directory | What | Built or mirrored | Release tags |
 |---|---|---|---|
 | [`proot/`](proot/) | proot and its loader, with Starboard's patches | Built here | `proot-<version>-sb<n>` |
-| [`mesa/`](mesa/) | Mesa for every video path: virgl, Zink, llvmpipe and Turnip | Built here | `mesa-<version>-sb<n>` |
+| [`mesa/`](mesa/) | Mesa for every video path: virgl, Zink, llvmpipe, Turnip, Venus and PanVK | Built here | `mesa-<version>-sb<n>` |
 | [`gmloadernext/`](gmloadernext/) | gmloader-next, which runs GameMaker ports, with Starboard's patch | Built here | `gmloadernext-<version>-sb<n>` |
 | none | Termux's libtalloc and libandroid-shmem `.deb`s, which proot needs | Mirrored | `proot-5.1.107.85` |
 
