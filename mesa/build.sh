@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Builds Mesa for /opt/sb-mesa: virgl, Zink, llvmpipe, Turnip on KGSL, and Venus. Runs as root
-# inside BUILD_IMAGE (arm64). Writes the install tarball and SHA256SUMS to <out-dir>.
+# Builds Mesa for /opt/sb-mesa: virgl, Zink, llvmpipe, Turnip on KGSL, Venus, and
+# PanVK on kbase (panvk.sh). Runs as root inside BUILD_IMAGE (arm64). Writes the install tarball
+# and SHA256SUMS to <out-dir>.
 # Usage: mesa/build.sh <out-dir>
 set -euo pipefail
 [[ $# -eq 1 ]] || { echo "usage: $0 <out-dir>" >&2; exit 1; }
@@ -33,6 +34,7 @@ SRC=/build/mesa-$MESA_VERSION
 PREFIX=/opt/sb-mesa
 STAGE=/build/stage
 rm -rf /build && mkdir -p /build "$STAGE"
+bash "$HERE/panvk.sh" "$STAGE" "$PREFIX" "$OUT"
 curl -fsSL --retry 3 -o /build/mesa.tar.xz "$MESA_URL"
 echo "$MESA_SHA256  /build/mesa.tar.xz" | sha256sum -c --quiet -
 tar -C /build -xJf /build/mesa.tar.xz
@@ -112,6 +114,8 @@ echo "${GALLIUM_DRIVERS//,/ }" > "$T/DRIVERS"
     echo "source: $MESA_URL"
     echo "sha256: $MESA_SHA256"
     echo "venus-protocol: $VENUS_PROTOCOL_REPO $VENUS_PROTOCOL_COMMIT"
+    echo "PanVK: $PANVK_MESA_REPO $PANVK_MESA_COMMIT"
+    echo "PanVK patches: $PANVK_PATCHES_REPO $PANVK_PATCHES_COMMIT patches/mesa-27"
     echo "patches: $(cd "$HERE/patches" && echo *.patch)"
     echo "image: $BUILD_IMAGE"
     echo "apt snapshot: $APT_SNAPSHOT (packages in BUILD-PACKAGES.txt)"

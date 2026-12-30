@@ -2,20 +2,27 @@
 
 Starboard's build of [Mesa](https://mesa3d.org) for every video path: the virgl
 driver, Zink, Turnip (Mesa's Vulkan driver for Adreno) on the KGSL kernel
-driver, Venus (a Vulkan driver that passes calls to a server in the app), and
-llvmpipe, the CPU renderer. It installs to `/opt/sb-mesa` in
+driver, Venus (a Vulkan driver that passes calls to a server in the app), PanVK
+(a Vulkan driver for Mali), and llvmpipe, the CPU renderer. It installs to `/opt/sb-mesa` in
 Starboard's rootfs. LLVM 19 is linked statically into `libgallium`, so it
 can't clash with the rootfs's own LLVM.
 
 This is a build of Mesa's release tarball, not a fork. The few patches it needs
 are in `patches/`, applied in name order. Each says what it's for.
 
+PanVK is the exception. Mesa's own can't use the kernel driver Android phones have
+for Mali (Arm's kbase, `/dev/mali0`), so `panvk.sh` builds it from a second Mesa
+commit with the patches of
+[zenithblue's port](https://github.com/zenithblue-oss/panvk-kbase-android), all
+pinned in `deps.env`. Only that driver and its ICD file come from there; Zink runs on
+it as it does on Turnip. It is experimental, and not Vulkan conformant.
+
 ## What the tarball holds
 
 Everything Starboard puts at `/opt/sb-mesa`:
 
 - **From Mesa:** `libgallium`, `libEGL_mesa`, `libvulkan_freedreno` (Turnip),
-  `libvulkan_virtio` (Venus), their GLVND and Vulkan ICD files, and `share/drirc.d`.
+  `libvulkan_virtio` (Venus), `libvulkan_panfrost` (PanVK), their GLVND and Vulkan ICD files, and `share/drirc.d`.
 - **From Debian's packages**, pinned in `debs.sha256`: GLVND, the Vulkan loader,
   and the `eglinfo` and `es2_info` tools. GLVND's libraries also have their
   unversioned names, such as `libGL.so`.
@@ -51,6 +58,10 @@ is in Mesa's release notes), set `VENUS_PROTOCOL_*` to what its
 build tools are needed. The packages in `debs.sha256` come from that snapshot
 too, so their paths must exist in it. Push, let CI pass, test on a device, then tag
 `mesa-<version>-sb1`. The build fails on a patch that no longer applies exactly.
+
+PanVK moves on its own: set `PANVK_PATCHES_COMMIT` to a release tag's commit,
+`PANVK_MESA_COMMIT` to the base its `patches/mesa-27/README.md` names, and
+`PANVK_PATCH_COUNT` to the number of numbered patches there.
 
 The build tools come from the Debian snapshot in `APT_SNAPSHOT`, not the live
 archive, so rebuilding a tag later gives the same tarball. `BUILD-PACKAGES.txt`

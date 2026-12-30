@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Builds PanVK for Arm's Android kernel driver (kbase, /dev/mali0) from its own Mesa commit and
+# zenithblue's patches, and installs the driver and its ICD file under <stage>/<prefix>.
+# build.sh runs it. Usage: mesa/panvk.sh <stage> <prefix> <log-dir>
+set -euo pipefail
+[[ $# -eq 3 ]] || { echo "usage: $0 <stage> <prefix> <log-dir>" >&2; exit 1; }
+HERE=$(cd "$(dirname "$0")" && pwd)
+STAGE=$1 PREFIX=$2 LOGS=$3
+. "$HERE/deps.env"
+
+apt-get install -y -qq --no-install-recommends \
+    rustc bindgen clang-19 libclang-19-dev libclang-cpp19-dev libclc-19-dev \
+    libllvmspirvlib-19-dev spirv-tools > /dev/null
+
+step() { local log=$LOGS/panvk-$1.log; shift; "$@" > "$log" 2>&1 || { tail -40 "$log" >&2; exit 1; }; }
+
+SRC=/build/panvk-mesa
+git init -q "$SRC"
+git -C "$SRC" fetch -q --depth 1 "$PANVK_MESA_REPO" "$PANVK_MESA_COMMIT"
+git -C "$SRC" -c advice.detachedHead=false checkout -q FETCH_HEAD
+
+# Only the patches: the rest of the repository is apps and gigabytes of test logs.
+PATCHES=/build/panvk-kbase
+git init -q "$PATCHES"
+git -C "$PATCHES" sparse-checkout set --no-cone '/patches/mesa-27/0*.patch'
+git -C "$PATCHES" fetch -q --depth 1 --filter=blob:none "$PANVK_PATCHES_REPO" "$PANVK_PATCHES_COMMIT"
+git -C "$PATCHES" -c advice.detachedHead=false checkout -q FETCH_HEAD
+applied=0
+for p in "$PATCHES"/patches/mesa-27/0*.patch; do
+    git -C "$SRC" apply "$p"
+    applied=$((applied + 1))
+done
+[[ $applied -eq $PANVK_PATCH_COUNT ]] || { echo "applied $applied PanVK patches, not $PANVK_PATCH_COUNT" >&2; exit 1; }
+# What the driver reports as its git version: the commit the patches come from.
+export MESA_GIT_SHA1_OVERRIDE=${PANVK_PATCHES_COMMIT:0:10}
+
+# The crates Mesa's shader compiler for Valhall uses, at the versions and hashes in its wraps.
+(cd "$SRC" && step crates meson subprojects download bitflags-2-rs paste-1-rs rustc-hash-2-rs xml-rs)
+
+# No window systems: Zink draws offscreen and the interposer reads the frame back.
+step meson meson setup /build/panvk-out "$SRC" \
+    "--prefix=$PREFIX" --libdir=lib --buildtype=release -Db_ndebug=true --wrap-mode=nodownload \
+    -Dgallium-drivers= -Dvulkan-drivers=panfrost -Dpanfrost-kmds=kbase -Dplatforms= \
+    -Dmesa-clc=enabled -Dprecomp-compiler=enabled -Dllvm=enabled \
+    -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false -Dglx=disabled -Dgbm=disabled \
+    -Dlibunwind=disabled -Dvalgrind=disabled -Dbuild-tests=false -Dtools= -Dvulkan-layers= -Dvideo-codecs=
+step ninja ninja -C /build/panvk-out
+OUT=/build/panvk-stage
+DESTDIR=$OUT step install ninja -C /build/panvk-out install
+
+# Its other files would overwrite those of the main build, which is a different Mesa.
+install -Dm755 -t "$STAGE$PREFIX/lib" "$OUT$PREFIX/lib/libvulkan_panfrost.so"
+install -Dm644 -t "$STAGE$PREFIX/share/vulkan/icd.d" "$OUT$PREFIX"/share/vulkan/icd.d/panfrost_icd.aarch64.json
