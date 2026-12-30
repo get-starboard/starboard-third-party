@@ -74,3 +74,8 @@ https://docs.mesa3d.org/license.html. LLVM is Apache-2.0 with LLVM exceptions.
 From Debian: GLVND is MIT-style, with some BSD and Apache-2.0 parts, the Vulkan
 loader is Apache-2.0, and the two tools, from mesa-demos, are MIT-style. The texts
 are in the tarball's `licenses/`.
+
+PanVK and zenithblue's patches to it are MIT. Arm's kernel interface headers among
+them are GPL-2.0 with the Linux syscall note, which lets a program that uses them
+have its own licence. `licenses/panvk-notices.txt` has the copyright lines. The rest of
+zenithblue's repository, such as its launcher app, has other licences and isn't used.

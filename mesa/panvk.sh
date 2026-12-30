@@ -39,6 +39,25 @@ export MESA_GIT_SHA1_OVERRIDE=${PANVK_PATCHES_COMMIT:0:10}
 CRATES=(bitflags-2-rs paste-1-rs rustc-hash-2-rs xml-rs syn-2-rs quote-1-rs proc-macro2-1-rs unicode-ident-1-rs)
 (cd "$SRC" && step crates meson subprojects download "${CRATES[@]}")
 
+# MIT asks for every copyright line, and Mesa's license.rst doesn't have this driver's.
+LICENSES=$STAGE$PREFIX/licenses
+mkdir -p "$LICENSES"
+{
+    echo "libvulkan_panfrost.so is Mesa commit $PANVK_MESA_COMMIT with the patches in patches/mesa-27 of"
+    echo "$PANVK_PATCHES_REPO at commit $PANVK_PATCHES_COMMIT."
+    echo "It is under the MIT license (see MIT). It also uses constants and structures from Arm's kernel"
+    echo "interface headers, which are GPL-2.0 WITH Linux-syscall-note: the note lets programs use them"
+    echo "under their own license. The Rust crates and standard library in it have their own files here."
+    echo
+    (cd "$SRC" && grep -rhiE 'copyright (\(c\)|©|[0-9]{4})' src/panfrost src/vulkan src/compiler src/util src/poly include/drm-uapi) \
+        | sed -E 's|^[[:space:]/*#+]+||; s|[[:space:]]*\*/.*$||; s|[[:space:]]+$||' | LC_ALL=C sort -u
+} > "$LICENSES/panvk-notices.txt"
+for crate in bitflags paste rustc-hash xml; do
+    cat "$SRC/subprojects/$crate"-[0-9]*/LICENSE* > "$LICENSES/rust-$crate-license"
+done
+cp /usr/share/doc/libstd-rust-dev/copyright "$LICENSES/rust-std-copyright"
+cp /usr/share/doc/libclc-19-dev/copyright "$LICENSES/libclc-copyright"
+
 # No window systems: Zink draws offscreen and the interposer reads the frame back.
 step meson meson setup /build/panvk-out "$SRC" \
     "--prefix=$PREFIX" --libdir=lib --buildtype=release -Db_ndebug=true --wrap-mode=nodownload \
