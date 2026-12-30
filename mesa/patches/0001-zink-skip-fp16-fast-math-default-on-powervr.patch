@@ -1,0 +1,44 @@
+Zink: leave out the 16-bit FPFastMathDefault on Imagination's driver.
+
+Its shader compiler hangs on it, on any GLES shader with a mediump or lowp sampler (seen on
+a Pixel 11 Pro XL, PowerVR C-Series, driver 26.1). Not reported upstream yet.
+
+diff --git a/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.c b/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.c
+index 865d6d6..bf6b95f 100644
+--- a/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.c
++++ b/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.c
+@@ -5362,6 +5362,8 @@ nir_to_spirv(struct nir_shader *s, const struct ntv_info *sinfo)
+ 
+       SpvId defaults = spirv_builder_const_uint(&ctx.builder, 32, default_fp_mode);
+       u_foreach_bit(log_size, s->info.bit_sizes_float) {
++         if (log_size == 4 && sinfo->no_fp16_fast_math_default)
++            continue;
+          SpvId float_type = spirv_builder_type_float(&ctx.builder, 1 << log_size);
+          SpvId params[2] = {float_type, defaults};
+          spirv_builder_emit_exec_mode_id(&ctx.builder, entry_point,
+diff --git a/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.h b/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.h
+index 4171f72..7181ace 100644
+--- a/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.h
++++ b/src/gallium/drivers/zink/nir_to_spirv/nir_to_spirv.h
+@@ -49,6 +49,8 @@ struct ntv_info {
+    bool have_vulkan_memory_model;
+    bool have_workgroup_memory_explicit_layout;
+    bool have_float_controls2;
++   /* Imagination's shader compiler never returns on an FPFastMathDefault for a 16-bit float. */
++   bool no_fp16_fast_math_default;
+    bool broken_arbitary_type_const;
+    bool has_demote_to_helper;
+    bool is_native_vulkan; //ignore zink-isms
+diff --git a/src/gallium/drivers/zink/zink_compiler.c b/src/gallium/drivers/zink/zink_compiler.c
+index 4bb05a4..d64d0b6 100644
+--- a/src/gallium/drivers/zink/zink_compiler.c
++++ b/src/gallium/drivers/zink/zink_compiler.c
+@@ -1390,6 +1390,8 @@ zink_screen_init_compiler(struct zink_screen *screen)
+          screen->info.props12.denormBehaviorIndependence == VK_SHADER_FLOAT_CONTROLS_INDEPENDENCE_32_BIT_ONLY;
+    }
+    screen->ntv_info.have_float_controls2 = screen->info.have_KHR_shader_float_controls2;
++   /* Venus passes on the host driver's vendor ID. */
++   screen->ntv_info.no_fp16_fast_math_default = screen->info.props.vendorID == 0x1010;
+    screen->ntv_info.bindless_set_idx = screen->desc_set_id[ZINK_DESCRIPTOR_BINDLESS];
+ 
+    if (screen->info.have_KHR_shader_fma) {
