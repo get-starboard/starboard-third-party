@@ -17,14 +17,14 @@ step() { local log=$LOGS/panvk-$1.log; shift; "$@" > "$log" 2>&1 || { tail -40 "
 
 SRC=/build/panvk-mesa
 git init -q "$SRC"
-git -C "$SRC" fetch -q --depth 1 "$PANVK_MESA_REPO" "$PANVK_MESA_COMMIT"
+git_fetch "$SRC" "$PANVK_MESA_REPO" "$PANVK_MESA_COMMIT"
 git -C "$SRC" -c advice.detachedHead=false checkout -q FETCH_HEAD
 
 # Only the patches: the rest of the repository is apps and gigabytes of test logs.
 PATCHES=/build/panvk-kbase
 git init -q "$PATCHES"
 git -C "$PATCHES" sparse-checkout set --no-cone '/patches/mesa-27/0*.patch'
-git -C "$PATCHES" fetch -q --depth 1 --filter=blob:none "$PANVK_PATCHES_REPO" "$PANVK_PATCHES_COMMIT"
+git_fetch "$PATCHES" --filter=blob:none "$PANVK_PATCHES_REPO" "$PANVK_PATCHES_COMMIT"
 git -C "$PATCHES" -c advice.detachedHead=false checkout -q FETCH_HEAD
 applied=0
 for p in "$PATCHES"/patches/mesa-27/0*.patch; do

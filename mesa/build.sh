@@ -34,6 +34,16 @@ SRC=/build/mesa-$MESA_VERSION
 PREFIX=/opt/sb-mesa
 STAGE=/build/stage
 rm -rf /build && mkdir -p /build "$STAGE"
+# git has no --retry of its own. panvk.sh uses this too.
+git_fetch() {
+    local dir=$1 try; shift
+    for try in 1 2 3 4; do
+        git -C "$dir" fetch -q --depth 1 "$@" && return
+        [[ $try -eq 4 ]] || sleep $((try * 15))
+    done
+    return 1
+}
+export -f git_fetch
 bash "$HERE/panvk.sh" "$STAGE" "$PREFIX" "$OUT"
 curl -fsSL --retry 3 -o /build/mesa.tar.xz "$MESA_URL"
 echo "$MESA_SHA256  /build/mesa.tar.xz" | sha256sum -c --quiet -
@@ -41,7 +51,7 @@ tar -C /build -xJf /build/mesa.tar.xz
 for p in "$HERE"/patches/*.patch; do patch -d "$SRC" -p1 --quiet --fuzz=0 < "$p"; done
 VENUS_PROTOCOL=$SRC/subprojects/venus-protocol-$VENUS_PROTOCOL_VERSION
 git init -q "$VENUS_PROTOCOL"
-git -C "$VENUS_PROTOCOL" fetch -q --depth 1 "$VENUS_PROTOCOL_REPO" "$VENUS_PROTOCOL_COMMIT"
+git_fetch "$VENUS_PROTOCOL" "$VENUS_PROTOCOL_REPO" "$VENUS_PROTOCOL_COMMIT"
 git -C "$VENUS_PROTOCOL" -c advice.detachedHead=false checkout -q FETCH_HEAD
 
 # softpipe gives SDL's offscreen driver the EGL device it looks for. llvmpipe is the CPU
