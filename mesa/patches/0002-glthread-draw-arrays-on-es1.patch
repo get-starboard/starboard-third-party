@@ -1,0 +1,20 @@
+glthread: draw glDrawArrays from buffer objects on OpenGL ES 1.x.
+
+glthread turns glDrawArrays into glDrawArraysInstanced, which is not in the ES 1.x
+dispatch table, so the draw fails with GL_INVALID_OPERATION. Neverball lost its menu
+text on Zink. DrawArraysInstancedBaseInstance has an internal ES 1.x entry for this.
+Not reported upstream yet.
+
+--- a/src/mesa/main/glthread_draw.c
++++ b/src/mesa/main/glthread_draw.c
+@@ -290,7 +290,9 @@
+    const GLsizei count = cmd->count;
+    const GLsizei instance_count = cmd->primcount;
+ 
+-   CALL_DrawArraysInstanced(ctx->Dispatch.Current, (mode, first, count, instance_count));
++   /* Not DrawArraysInstanced: it isn't in the dispatch table of OpenGL ES 1.x. */
++   CALL_DrawArraysInstancedBaseInstance(ctx->Dispatch.Current,
++                                        (mode, first, count, instance_count, 0));
+    return align(sizeof(*cmd), 8) / 8;
+ }
+ 
